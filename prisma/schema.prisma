@@ -1,0 +1,322 @@
+// Cadence — data model
+// PostgreSQL + Prisma. All timestamps are UTC.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  VIEWER
+}
+
+enum Platform {
+  FACEBOOK
+  INSTAGRAM
+}
+
+enum PostStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  SCHEDULED
+  QUEUED
+  PROCESSING
+  PUBLISHED
+  FAILED
+  CANCELLED
+}
+
+enum JobStatus {
+  SCHEDULED
+  QUEUED
+  PROCESSING
+  PUBLISHED
+  FAILED
+  CANCELLED
+}
+
+enum AttemptStatus {
+  SUCCESS
+  FAILED
+}
+
+enum ApprovalAction {
+  SUBMITTED
+  APPROVED
+  REJECTED
+  EDITED
+  REOPENED
+}
+
+enum AiRunStatus {
+  SUCCESS
+  FAILED
+  DEGRADED
+}
+
+enum AiPurpose {
+  GENERATE
+  REPAIR
+  VALIDATE
+}
+
+model Workspace {
+  id                  String   @id @default(cuid())
+  name                String
+  slug                String   @unique
+  businessName        String
+  businessDescription String   @db.Text
+  industry            String?
+  website             String?
+  targetAudience      String?
+  defaultTone         String   @default("professional")
+  brandKeywords       String[]
+  bannedPhrases       String[]
+  timezone            String   @default("UTC")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  users      User[]
+  posts      Post[]
+  aiRuns     AiRun[]
+  auditLogs  AuditLog[]
+  deliveries ProviderDelivery[]
+}
+
+model User {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         Role      @default(MANAGER)
+  avatarColor  String    @default("indigo")
+  createdAt    DateTime  @default(now())
+  lastLoginAt  DateTime?
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  sessions  Session[]
+  posts     Post[]    @relation("PostAuthor")
+  approvals Approval[]
+  auditLogs AuditLog[]
+
+  @@index([workspaceId])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  userAgent  String?
+  ipHash     String?
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Post {
+  id          String     @id @default(cuid())
+  workspaceId String
+  authorId    String?
+  title       String
+  topic       String     @db.Text
+  audience    String
+  tone        String
+  caption     String     @db.Text
+  hashtags    String[]
+  cta         String?
+  imageIdea   String?    @db.Text
+  mediaUrl    String?
+  platforms   Platform[]
+
+  status         PostStatus @default(DRAFT)
+  scheduledAt    DateTime?
+  approvedAt     DateTime?
+  approvedById   String?
+  rejectedReason String?    @db.Text
+  cancelledAt    DateTime?
+  publishedAt    DateTime?
+
+  compliance      Json?
+  complianceScore Int     @default(0)
+  blockingIssues  Int     @default(0)
+  version         Int     @default(1)
+
+  aiRunId    String?
+  aiProvider String?
+  aiModel    String?
+  aiDegraded Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  workspace Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  author    User?        @relation("PostAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  approvals Approval[]
+  jobs      PublishJob[]
+  publishes Publish[]
+
+  @@index([workspaceId, status])
+  @@index([workspaceId, scheduledAt])
+  @@index([workspaceId, createdAt])
+}
+
+model Approval {
+  id         String         @id @default(cuid())
+  postId     String
+  actorId    String?
+  action     ApprovalAction
+  comment    String?        @db.Text
+  fromStatus PostStatus?
+  toStatus   PostStatus?
+  snapshot   Json?
+  createdAt  DateTime       @default(now())
+
+  post  Post  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([postId, createdAt])
+}
+
+model PublishJob {
+  id           String    @id @default(cuid())
+  postId       String
+  platform     Platform
+  status       JobStatus @default(SCHEDULED)
+  runAt        DateTime
+  attempts     Int       @default(0)
+  maxAttempts  Int       @default(4)
+  lastError    String?   @db.Text
+  lastErrorCode String?
+  nextRetryAt  DateTime?
+
+  idempotencyKey String @unique
+  externalId     String?
+  permalink      String?
+  publishedAt    DateTime?
+
+  queueDriver       String  @default("inline")
+  postVersion       Int     @default(1)
+  simulateFailures  Int     @default(0)
+  lockedAt          DateTime?
+  lockedBy          String?
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  post     Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  attemptsLog JobAttempt[]
+  publish  Publish?
+
+  @@index([status, runAt])
+  @@index([postId])
+  @@index([status, lockedAt])
+}
+
+model JobAttempt {
+  id            String        @id @default(cuid())
+  jobId         String
+  attemptNumber Int
+  status        AttemptStatus
+  errorCode     String?
+  errorMessage  String?       @db.Text
+  retryable     Boolean       @default(false)
+  durationMs    Int           @default(0)
+  response      Json?
+  createdAt     DateTime      @default(now())
+
+  job PublishJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, createdAt])
+}
+
+model Publish {
+  id             String   @id @default(cuid())
+  postId         String
+  jobId          String   @unique
+  platform       Platform
+  externalPostId String
+  permalink      String?
+  idempotencyKey String   @unique
+  provider       String   @default("mock")
+  publishedAt    DateTime @default(now())
+  createdAt      DateTime @default(now())
+
+  post Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  job  PublishJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+}
+
+/// Simulates the external provider's idempotency store. A duplicate POST with
+/// the same idempotency key returns the original delivery instead of creating
+/// a second social post.
+model ProviderDelivery {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  provider       String
+  platform       Platform
+  idempotencyKey String   @unique
+  externalPostId String   @unique
+  permalink      String?
+  payload        Json
+  createdAt      DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model AiRun {
+  id             String      @id @default(cuid())
+  workspaceId    String
+  postId         String?
+  purpose        AiPurpose
+  provider       String
+  model          String
+  status         AiRunStatus
+  prompt         Json?
+  output         Json?
+  steps          Json?
+  findingsCount  Int         @default(0)
+  promptTokens   Int         @default(0)
+  outputTokens   Int         @default(0)
+  latencyMs      Int         @default(0)
+  degraded       Boolean     @default(false)
+  error          String?     @db.Text
+  createdAt      DateTime    @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
+  @@index([postId])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  workspaceId String
+  actorId     String?
+  action      String
+  entityType  String
+  entityId    String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor     User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([entityType, entityId])
+}

@@ -1,0 +1,107 @@
+name: cadence
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cadence
+      POSTGRES_PASSWORD: cadence
+      POSTGRES_DB: cadence
+    volumes:
+      - cadence-db:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cadence -d cadence"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - cadence-redis:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: postgresql://cadence:cadence@postgres:5432/cadence?schema=public
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://cadence:cadence@postgres:5432/cadence?schema=public
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      AUTH_SECRET: ${AUTH_SECRET:-change-me-in-production-32-characters}
+      CRON_SECRET: ${CRON_SECRET:-change-me-cron-secret}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-demo@cadence.app}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Demo1234!}
+      AI_PROVIDER: ${AI_PROVIDER:-auto}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-llama-3.3-70b-versatile}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-meta-llama/llama-3.3-70b-instruct:free}
+      QUEUE_DRIVER: bullmq
+      REDIS_URL: redis://redis:6379
+      PUBLISH_PROVIDER: ${PUBLISH_PROVIDER:-mock}
+      MOCK_FAILURE_RATE: ${MOCK_FAILURE_RATE:-0}
+      JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-4}
+      JOB_BACKOFF_BASE_MS: ${JOB_BACKOFF_BASE_MS:-4000}
+      JOB_BACKOFF_MAX_MS: ${JOB_BACKOFF_MAX_MS:-300000}
+      WORKER_NAME: docker-web
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+  worker:
+    build:
+      context: .
+      target: worker
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://cadence:cadence@postgres:5432/cadence?schema=public
+      AUTH_SECRET: ${AUTH_SECRET:-change-me-in-production-32-characters}
+      AI_PROVIDER: mock
+      QUEUE_DRIVER: bullmq
+      REDIS_URL: redis://redis:6379
+      PUBLISH_PROVIDER: ${PUBLISH_PROVIDER:-mock}
+      MOCK_FAILURE_RATE: ${MOCK_FAILURE_RATE:-0}
+      JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-4}
+      JOB_BACKOFF_BASE_MS: ${JOB_BACKOFF_BASE_MS:-4000}
+      JOB_BACKOFF_MAX_MS: ${JOB_BACKOFF_MAX_MS:-300000}
+      WORKER_NAME: docker-worker
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-4}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+volumes:
+  cadence-db:
+  cadence-redis:
