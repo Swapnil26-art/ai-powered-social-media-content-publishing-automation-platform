@@ -1,4 +1,4 @@
-# Cadence — AI social content, approval and publishing automation
+# Cadence - AI social content, approval and publishing automation
 
 Cadence is a full-stack social media operations platform: it generates on-brand copy with an AI pipeline, validates every claim against the business profile, enforces a human approval gate, and publishes to Facebook and Instagram through a durable, retrying background job system.
 
@@ -68,12 +68,12 @@ Any content edit after approval bumps the post version, revokes the approval, ca
 
 | Action | Admin | Manager | Viewer |
 | --- | --- | --- | --- |
-| Generate / create / edit content | ✅ | ✅ | — |
-| Submit for review | ✅ | ✅ | — |
-| Approve / reject | ✅ | ✅ | — |
-| Publish / schedule / retry | ✅ | ✅ | — |
+| Generate / create / edit content | ✅ | ✅ | - |
+| Submit for review | ✅ | ✅ | - |
+| Approve / reject | ✅ | ✅ | - |
+| Publish / schedule / retry | ✅ | ✅ | - |
 | Read dashboard, posts, jobs, calendar | ✅ | ✅ | ✅ |
-| Workspace settings, demo reset, manual sweeper | ✅ | — | — |
+| Workspace settings, demo reset, manual sweeper | ✅ | - | - |
 
 Sessions are opaque random tokens stored as SHA-256 hashes in an HTTP-only cookie. Passwords use bcrypt. Every mutating action writes an `AuditLog` row with the actor.
 
@@ -102,12 +102,12 @@ Reports are persisted on the post (`ComplianceReport`) and refreshed on every co
 
 The generation pipeline is a typed, persisted graph rather than an opaque framework call:
 
-1. **Guardrails** — load workspace facts, keywords, banned phrases and platform limits.
-2. **Generate** — Gemini, Groq, OpenRouter or the deterministic offline copywriter.
-3. **Validate** — run the compliance engine on the draft.
-4. **Repair** — one bounded repair pass with the structured findings, then re-validate.
-5. **Sanitize** — normalise hashtags, trim and score.
-6. **Persist** — save the `AiRun` with per-step timings and token usage; link it to the post.
+1. **Guardrails** - load workspace facts, keywords, banned phrases and platform limits.
+2. **Generate** - Gemini, Groq, OpenRouter or the deterministic offline copywriter.
+3. **Validate** - run the compliance engine on the draft.
+4. **Repair** - one bounded repair pass with the structured findings, then re-validate.
+5. **Sanitize** - normalise hashtags, trim and score.
+6. **Persist** - save the `AiRun` with per-step timings and token usage; link it to the post.
 
 If no key is configured, or the provider times out, the app falls back to the offline copywriter and labels the run as degraded. `AI_PROVIDER=auto` prefers the first configured provider. Every step and provider decision is visible in the in-app AI trace.
 
@@ -173,20 +173,20 @@ All optional values have safe defaults; the app boots with an empty `.env` and r
 | --- | --- | --- |
 | `DATABASE_URL` | ✅ | PostgreSQL connection string. |
 | `AUTH_SECRET` | ✅ | 32+ char secret for session/IP hashing and cookie signing. |
-| `APP_URL` | — | Public URL. Set to the HTTPS URL in production so cookies are `Secure`. |
-| `CRON_SECRET` | — | Bearer secret for `/api/cron/sweeper` and the internal queue consumer. |
-| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | — | Demo admin created by the seed. |
-| `AI_PROVIDER` | — | `auto` (default), `gemini`, `groq`, `openrouter` or `mock`. |
-| `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENROUTER_API_KEY` | — | Any one enables live generation. Without a key the offline copywriter is used and labelled. |
-| `AI_TIMEOUT_MS` | — | Per-provider timeout, default 45s. |
-| `QUEUE_DRIVER` | — | `inline` (default), `qstash` or `bullmq`. |
-| `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`, `QSTASH_CALLBACK_URL` | — | Required for the QStash driver. |
-| `REDIS_URL` | — | Required for BullMQ. |
-| `PUBLISH_PROVIDER` | — | `mock` (default) or `meta`. |
-| `MOCK_FAILURE_RATE` | — | 0–1 random transient failure rate for the mock provider. The UI can also inject failures per publish. |
-| `FACEBOOK_PAGE_ID`, `FACEBOOK_PAGE_ACCESS_TOKEN`, `INSTAGRAM_BUSINESS_ACCOUNT_ID`, `META_GRAPH_VERSION` | — | Required for `PUBLISH_PROVIDER=meta`. |
-| `JOB_MAX_ATTEMPTS`, `JOB_BACKOFF_BASE_MS`, `JOB_BACKOFF_MAX_MS` | — | Retry policy. |
-| `WORKER_NAME`, `WORKER_CONCURRENCY` | — | Worker identity and concurrency. |
+| `APP_URL` | - | Public URL. Set to the HTTPS URL in production so cookies are `Secure`. |
+| `CRON_SECRET` | - | Bearer secret for `/api/cron/sweeper` and the internal queue consumer. |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | - | Demo admin created by the seed. |
+| `AI_PROVIDER` | - | `auto` (default), `gemini`, `groq`, `openrouter` or `mock`. |
+| `GEMINI_API_KEY` / `GROQ_API_KEY` / `OPENROUTER_API_KEY` | - | Any one enables live generation. Without a key the offline copywriter is used and labelled. |
+| `AI_TIMEOUT_MS` | - | Per-provider timeout, default 45s. |
+| `QUEUE_DRIVER` | - | `inline` (default), `qstash` or `bullmq`. |
+| `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`, `QSTASH_CALLBACK_URL` | - | Required for the QStash driver. |
+| `REDIS_URL` | - | Required for BullMQ. |
+| `PUBLISH_PROVIDER` | - | `mock` (default) or `meta`. |
+| `MOCK_FAILURE_RATE` | - | 0-1 random transient failure rate for the mock provider. The UI can also inject failures per publish. |
+| `FACEBOOK_PAGE_ID`, `FACEBOOK_PAGE_ACCESS_TOKEN`, `INSTAGRAM_BUSINESS_ACCOUNT_ID`, `META_GRAPH_VERSION` | - | Required for `PUBLISH_PROVIDER=meta`. |
+| `JOB_MAX_ATTEMPTS`, `JOB_BACKOFF_BASE_MS`, `JOB_BACKOFF_MAX_MS` | - | Retry policy. |
+| `WORKER_NAME`, `WORKER_CONCURRENCY` | - | Worker identity and concurrency. |
 
 ---
 
@@ -211,12 +211,12 @@ Images are multi-stage (`deps → builder → migrate / worker / runner`). The r
 
 ## Deploy to Vercel + Neon + Upstash QStash
 
-1. **Database** — create a free Neon Postgres project. For Vercel, use the pooled connection string in `DATABASE_URL` (keep `?sslmode=require`).
-2. **Migrations** — Prisma migrations should use Neon's **direct** (non-pooler) host. From the repository, run `DATABASE_URL="<neon-direct-url>" npm run db:migrate` and then `DATABASE_URL="<neon-direct-url>" npm run db:seed`. The app can later use the pooled URL.
-3. **QStash** — create a free Upstash QStash instance. Set `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`, `QUEUE_DRIVER=qstash`, and `QSTASH_CALLBACK_URL=https://<your-app>.vercel.app`.
-4. **Vercel** — import the repository, add all environment variables, set `APP_URL=https://<your-app>.vercel.app`, `AUTH_SECRET` (32+ random chars) and `CRON_SECRET` (16+ random chars), then deploy.
-5. **Cron safety net** — `vercel.json` registers a daily sweep. Vercel sends `Authorization: Bearer $CRON_SECRET`, which the endpoint accepts. QStash performs the real-time delivery.
-6. **AI key (optional)** — add one of `GEMINI_API_KEY`, `GROQ_API_KEY` or `OPENROUTER_API_KEY`; otherwise the offline copywriter remains active and is labelled in the UI.
+1. **Database** - create a free Neon Postgres project. For Vercel, use the pooled connection string in `DATABASE_URL` (keep `?sslmode=require`).
+2. **Migrations** - Prisma migrations should use Neon's **direct** (non-pooler) host. From the repository, run `DATABASE_URL="<neon-direct-url>" npm run db:migrate` and then `DATABASE_URL="<neon-direct-url>" npm run db:seed`. The app can later use the pooled URL.
+3. **QStash** - create a free Upstash QStash instance. Set `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`, `QUEUE_DRIVER=qstash`, and `QSTASH_CALLBACK_URL=https://<your-app>.vercel.app`.
+4. **Vercel** - import the repository, add all environment variables, set `APP_URL=https://<your-app>.vercel.app`, `AUTH_SECRET` (32+ random chars) and `CRON_SECRET` (16+ random chars), then deploy.
+5. **Cron safety net** - `vercel.json` registers a daily sweep. Vercel sends `Authorization: Bearer $CRON_SECRET`, which the endpoint accepts. QStash performs the real-time delivery.
+6. **AI key (optional)** - add one of `GEMINI_API_KEY`, `GROQ_API_KEY` or `OPENROUTER_API_KEY`; otherwise the offline copywriter remains active and is labelled in the UI.
 
 For a Docker/self-hosted deployment, use `QUEUE_DRIVER=bullmq` with the included worker, or keep `inline` for a single-process demo.
 
@@ -281,9 +281,9 @@ The Vitest suite (38 tests) covers:
 
 ---
 
-## Demo walkthrough (5–7 minutes)
+## Demo walkthrough (5 to 7 minutes)
 
-A timed shot list with narration cues is in [`docs/DEMO.md`](docs/DEMO.md).
+A timed shot list with narration cues is in [`docs/DEMO.md`](docs/DEMO.md). The recorded walkthrough is in [`public/demo/ai-powered-social-demo.mp4`](public/demo/ai-powered-social-demo.mp4) (36 MB).
 
 1. Sign in as the admin; land on the dashboard with seeded totals and recent activity.
 2. Open **Jobs** to show published, scheduled and failed jobs with attempt history.
