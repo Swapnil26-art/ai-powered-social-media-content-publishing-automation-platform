@@ -47,7 +47,7 @@ export function Modal({
   const width = size === "sm" ? "max-w-md" : size === "lg" ? "max-w-2xl" : "max-w-lg";
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-end justify-center p-4 sm:items-center">
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
       <div
         className="absolute inset-0 bg-black/70 backdrop-blur-sm"
         onClick={onClose}
