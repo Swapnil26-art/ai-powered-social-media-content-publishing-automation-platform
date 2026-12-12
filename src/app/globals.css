@@ -173,7 +173,7 @@
 }
 
 .animate-fade-up {
-  animation: fade-up 0.35s ease both;
+  animation: fade-up 0.35s ease backwards;
 }
 
 .skeleton {
